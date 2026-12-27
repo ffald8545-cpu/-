@@ -1,0 +1,586 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace metadata without storing PII such as email or phone.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "seededDefaultChapters": {
+          "type": "boolean"
+        },
+        "seededSourceTasks": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "seededDefaultChapters", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Religious chapter (باب ديني) organizing both question banks and polished Telegram summaries.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "subtopics": {
+          "type": "array",
+          "description": "Bounded list of up to 20 sub-chapter labels."
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "description", "subtopics", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "A deduplicated exam/review question belonging to عشوائيات (raw) or التجميعات المعتمدة (verified).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subtopic": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "normalizedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "options": {
+          "type": "array",
+          "description": "Up to 8 answer choices."
+        },
+        "correctAnswer": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "sourceGroup": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "aiExplanation": {
+          "type": "string",
+          "maxLength": 3500
+        },
+        "bookmarked": {
+          "type": "boolean"
+        },
+        "captureId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["raw", "verified"]
+        },
+        "important": {
+          "type": "boolean"
+        },
+        "standardRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "professorNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "chapterId",
+        "subtopic",
+        "prompt",
+        "normalizedText",
+        "options",
+        "correctAnswer",
+        "sourceGroup",
+        "aiExplanation",
+        "bookmarked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Summary": {
+      "title": "Summary",
+      "description": "A polished, clearly rewritten Telegram note or summary belonging to عشوائيات.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subtopic": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "cleanText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000
+        },
+        "keyPoints": {
+          "type": "array",
+          "description": "Up to 12 concise takeaway bullet points."
+        },
+        "originalText": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "sourceGroup": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bookmarked": {
+          "type": "boolean"
+        },
+        "captureId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "chapterId",
+        "subtopic",
+        "title",
+        "cleanText",
+        "keyPoints",
+        "originalText",
+        "sourceGroup",
+        "bookmarked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReadingPreferences": {
+      "title": "ReadingPreferences",
+      "description": "Synced reading comfort settings per user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "sepia", "dark"]
+        },
+        "fontSize": {
+          "type": "string",
+          "enum": ["sm", "md", "lg", "xl"]
+        },
+        "lineSpacing": {
+          "type": "string",
+          "enum": ["normal", "relaxed", "loose"]
+        },
+        "focusMode": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "theme", "fontSize", "lineSpacing", "focusMode", "updatedAt"]
+    },
+    "CaptureRecord": {
+      "title": "CaptureRecord",
+      "description": "Completed import/capture batch record shown in the تمت log inside المتصفح.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "chapterId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "summaryCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["done"]
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["shortcut", "paste", "images", "export"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "chapterId",
+        "questionCount",
+        "summaryCount",
+        "status",
+        "sourceType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SourceTask": {
+      "title": "SourceTask",
+      "description": "Tracked Telegram group or channel task in المتصفح with completion percentage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["all", "questions_only"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "done"]
+        },
+        "progress": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "collectedCount": {
+          "type": "number"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "scope",
+        "status",
+        "progress",
+        "notes",
+        "collectedCount",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlertNote": {
+      "title": "AlertNote",
+      "description": "Warning, mental anchor, Qiyas caveat, or similar-mas'alah alert in نبّهني.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["warning", "similar", "qiyas_diff", "memory_link"]
+        },
+        "standardRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "chapterId",
+        "title",
+        "body",
+        "category",
+        "standardRef",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MistakeRecord": {
+      "title": "MistakeRecord",
+      "description": "Wrong quiz answer saved in الموضَّحات until marked mastered by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "chapterId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2500
+        },
+        "userAnswer": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "correctAnswer": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 3500
+        },
+        "standardRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "mastered"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "questionId",
+        "chapterId",
+        "prompt",
+        "userAnswer",
+        "correctAnswer",
+        "explanation",
+        "standardRef",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "Persisted chat turn between the user and Professor اسألني.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only workspace document."
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Owner-only Islamic chapters (أبواب الدين)."
+    },
+    "/users/{userId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Owner-only questions split by status (raw -> عشوائيات, verified -> التجميعات)."
+    },
+    "/users/{userId}/summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/Summary" },
+      "description": "Owner-only organized summaries from Telegram groups inside عشوائيات."
+    },
+    "/users/{userId}/captures/{captureId}": {
+      "schema": { "$ref": "#/entities/CaptureRecord" },
+      "description": "Owner-only completed capture batches (خانة تمت)."
+    },
+    "/users/{userId}/sourceTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/SourceTask" },
+      "description": "Owner-only tracked Telegram group tasks in المتصفح."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertNote" },
+      "description": "Owner-only warning and mental-link notes in نبّهني."
+    },
+    "/users/{userId}/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/MistakeRecord" },
+      "description": "Owner-only quiz mistakes in الموضَّحات."
+    },
+    "/users/{userId}/tutorMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorMessage" },
+      "description": "Owner-only conversation history with Professor اسألني."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/ReadingPreferences" },
+      "description": "Owner-only reading comfort preferences (document id: reading)."
+    }
+  }
+}

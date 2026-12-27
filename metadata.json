@@ -1,0 +1,6 @@
+{
+  "name": "مُرتَّب — منظم التجميعات والقروبات",
+  "description": "متصفح ومنظم ذكي لأسئلة التجميعات وملخصات قروبات تليجرام، مصنف وفق أبواب الدين مع شرح مبسط بالذكاء الاصطناعي ووضعيات راحة القراءة ومزامنة سحابية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

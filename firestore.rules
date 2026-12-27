@@ -1,0 +1,546 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ──────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringArrayBounded(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200));
+    }
+
+    // ─── Entity Validation Blueprints ───────────────────────────────────
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'seededDefaultChapters', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'seededDefaultChapters', 'seededSourceTasks', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.displayName, 0, 120)
+        && data.seededDefaultChapters is bool
+        && (!('seededSourceTasks' in data) || data.seededSourceTasks is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapter(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'description', 'subtopics', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'subtopics', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.name, 1, 80)
+        && isStringBounded(data.description, 0, 300)
+        && isStringArrayBounded(data.subtopics, 20)
+        && data.sortOrder is number
+        && data.sortOrder >= 0
+        && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isOptionalId(id) {
+      return id is string
+        && id.size() <= 128
+        && (id.size() == 0 || id.matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isValidQuestion(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'chapterId', 'subtopic', 'prompt', 'normalizedText',
+          'options', 'correctAnswer', 'sourceGroup', 'aiExplanation',
+          'bookmarked', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'chapterId', 'subtopic', 'prompt', 'normalizedText',
+          'options', 'correctAnswer', 'sourceGroup', 'aiExplanation',
+          'bookmarked', 'captureId', 'status', 'important', 'standardRef',
+          'professorNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.chapterId)
+        && isStringBounded(data.subtopic, 0, 80)
+        && isStringBounded(data.prompt, 1, 2500)
+        && isStringBounded(data.normalizedText, 1, 2500)
+        && isStringArrayBounded(data.options, 8)
+        && isStringBounded(data.correctAnswer, 0, 600)
+        && isStringBounded(data.sourceGroup, 0, 120)
+        && isStringBounded(data.aiExplanation, 0, 3500)
+        && data.bookmarked is bool
+        && (!('captureId' in data) || isOptionalId(data.captureId))
+        && (!('status' in data) || data.status in ['raw', 'verified'])
+        && (!('important' in data) || data.important is bool)
+        && (!('standardRef' in data) || isStringBounded(data.standardRef, 0, 160))
+        && (!('professorNote' in data) || isStringBounded(data.professorNote, 0, 1500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSummary(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'chapterId', 'subtopic', 'title', 'cleanText',
+          'keyPoints', 'originalText', 'sourceGroup', 'bookmarked',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'chapterId', 'subtopic', 'title', 'cleanText',
+          'keyPoints', 'originalText', 'sourceGroup', 'bookmarked',
+          'captureId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.chapterId)
+        && isStringBounded(data.subtopic, 0, 80)
+        && isStringBounded(data.title, 1, 200)
+        && isStringBounded(data.cleanText, 1, 12000)
+        && isStringArrayBounded(data.keyPoints, 12)
+        && isStringBounded(data.originalText, 0, 12000)
+        && isStringBounded(data.sourceGroup, 0, 120)
+        && data.bookmarked is bool
+        && (!('captureId' in data) || isOptionalId(data.captureId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCapture(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'chapterId', 'questionCount',
+          'summaryCount', 'status', 'sourceType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'chapterId', 'questionCount',
+          'summaryCount', 'status', 'sourceType', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.title, 1, 200)
+        && isOptionalId(data.chapterId)
+        && data.questionCount is number
+        && data.questionCount >= 0
+        && data.questionCount <= 5000
+        && data.summaryCount is number
+        && data.summaryCount >= 0
+        && data.summaryCount <= 5000
+        && data.status in ['done']
+        && data.sourceType in ['shortcut', 'paste', 'images', 'export']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSourceTask(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'scope', 'status', 'progress',
+          'notes', 'collectedCount', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'scope', 'status', 'progress',
+          'notes', 'collectedCount', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isStringBounded(data.title, 1, 120)
+        && data.scope in ['all', 'questions_only']
+        && data.status in ['pending', 'in_progress', 'done']
+        && data.progress is number
+        && data.progress >= 0
+        && data.progress <= 100
+        && isStringBounded(data.notes, 0, 400)
+        && data.collectedCount is number
+        && data.collectedCount >= 0
+        && data.collectedCount <= 10000
+        && data.sortOrder is number
+        && data.sortOrder >= 0
+        && data.sortOrder <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'chapterId', 'title', 'body', 'category',
+          'standardRef', 'pinned', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'chapterId', 'title', 'body', 'category',
+          'standardRef', 'pinned', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isOptionalId(data.chapterId)
+        && isStringBounded(data.title, 1, 160)
+        && isStringBounded(data.body, 1, 3000)
+        && data.category in ['warning', 'similar', 'qiyas_diff', 'memory_link']
+        && isStringBounded(data.standardRef, 0, 160)
+        && data.pinned is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMistakeRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'questionId', 'chapterId', 'prompt', 'userAnswer',
+          'correctAnswer', 'explanation', 'standardRef', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'questionId', 'chapterId', 'prompt', 'userAnswer',
+          'correctAnswer', 'explanation', 'standardRef', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isOptionalId(data.questionId)
+        && isOptionalId(data.chapterId)
+        && isStringBounded(data.prompt, 1, 2500)
+        && isStringBounded(data.userAnswer, 0, 600)
+        && isStringBounded(data.correctAnswer, 0, 600)
+        && isStringBounded(data.explanation, 0, 3500)
+        && isStringBounded(data.standardRef, 0, 160)
+        && data.status in ['open', 'mastered']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTutorMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'content', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.role in ['user', 'assistant']
+        && isStringBounded(data.content, 1, 6000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['ownerId', 'theme', 'fontSize', 'lineSpacing', 'focusMode', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'theme', 'fontSize', 'lineSpacing', 'focusMode', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.theme in ['light', 'sepia', 'dark']
+        && data.fontSize in ['sm', 'md', 'lg', 'xl']
+        && data.lineSpacing in ['normal', 'relaxed', 'loose']
+        && data.focusMode is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // ─── /users/{userId} ────────────────────────────────────────────────
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededDefaultChapters', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededSourceTasks', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededDefaultChapters', 'seededSourceTasks', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // ─── /users/{userId}/chapters/{chapterId} ─────────────────────────
+      match /chapters/{chapterId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(chapterId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(chapterId)
+          && isValidChapter(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'subtopics', 'sortOrder', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['subtopics', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chapterId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/questions/{questionId} ───────────────────────
+      match /questions/{questionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(questionId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(questionId)
+          && isValidQuestion(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(questionId)
+          && isValidQuestion(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['bookmarked', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['aiExplanation', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['important', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'correctAnswer', 'professorNote', 'standardRef', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'correctAnswer', 'professorNote', 'standardRef', 'aiExplanation', 'important', 'updatedAt']) ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'chapterId', 'subtopic', 'prompt', 'normalizedText',
+                'options', 'correctAnswer', 'sourceGroup', 'updatedAt'
+              ])
+              && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId))
+            )
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(questionId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/summaries/{summaryId} ────────────────────────
+      match /summaries/{summaryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(summaryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(summaryId)
+          && isValidSummary(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(summaryId)
+          && isValidSummary(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['bookmarked', 'updatedAt']) ||
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'chapterId', 'subtopic', 'title', 'cleanText',
+                'keyPoints', 'sourceGroup', 'updatedAt'
+              ])
+              && existsAfter(/databases/$(database)/documents/users/$(userId)/chapters/$(incoming().chapterId))
+            )
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(summaryId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/captures/{captureId} ─────────────────────────
+      match /captures/{captureId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(captureId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(captureId)
+          && isValidCapture(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(captureId)
+          && isValidCapture(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(captureId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/sourceTasks/{taskId} ─────────────────────────
+      match /sourceTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidSourceTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidSourceTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['collectedCount', 'status', 'progress', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'scope', 'status', 'progress', 'notes', 'sortOrder', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/alerts/{alertId} ──────────────────────────────
+      match /alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(alertId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidAlertNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidAlertNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['chapterId', 'title', 'body', 'category', 'standardRef', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(alertId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/mistakes/{mistakeId} ──────────────────────────
+      match /mistakes/{mistakeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(mistakeId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mistakeId)
+          && isValidMistakeRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(mistakeId)
+          && isValidMistakeRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mistakeId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/tutorMessages/{messageId} ─────────────────────
+      match /tutorMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidTutorMessage(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(messageId) && existing().ownerId == request.auth.uid;
+      }
+
+      // ─── /users/{userId}/preferences/{prefId} ─────────────────────────
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && prefId == 'reading';
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && prefId == 'reading'
+          && isValidPreferences(incoming(), userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && prefId == 'reading'
+          && isValidPreferences(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'fontSize', 'lineSpacing', 'focusMode', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
